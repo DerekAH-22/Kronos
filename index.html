@@ -230,7 +230,7 @@ nav .ic{margin-bottom:4px}nav .ic svg{width:22px;height:22px}nav button.on{color
   <button class="btn" id="bOk">Comenzar</button></div></div>
 <div class="ov" id="ovL" hidden style="align-items:center;padding:20px"><div class="sheet" id="lost" style="border-radius:24px;text-align:center"></div></div>
 <div class="ov" id="ovC" hidden><div class="sheet" style="display:flex;flex-direction:column;height:88%;padding:0;overflow:hidden">
-  <div class="ch"><span id="chM"></span><div style="flex:1"><h2>Asistente Kronos</h2><p class="sub" style="margin:2px 0 0" id="chL">Asistente basado en reglas</p></div><button class="del" id="chX" aria-label="Cerrar asistente">✕</button></div>
+  <div class="ch"><span id="chM"></span><div style="flex:1"><h2>Asistente Kronos</h2><p class="sub" style="margin:2px 0 0" id="chL">Asistente basado en reglas</p></div><button class="del" id="chB" aria-label="Borrar chat" title="Borrar chat">🗑</button><button class="del" id="chX" aria-label="Cerrar asistente">✕</button></div>
   <div class="msgs" id="msgs"></div><div class="qk" id="qk"></div>
   <form class="cin" id="cf"><input class="in" id="ci" placeholder="Escribe tu mensaje…" autocomplete="off" maxlength="120"><button class="btn" type="submit" aria-label="Enviar">➤</button></form></div></div>
 <div class="ov" id="ovK" hidden><div class="sheet">
@@ -500,6 +500,8 @@ function plan(){const p=pendHoy();if(!p.length)return "No tienes tareas pendient
   re.forEach((t,i)=>{r+="\n"+(i+1)+". "+t.texto+" · "+t.min+" min"+(t.prio==2?" (urgente)":"");tot+=t.min;});
   return r+"\n\nTotal: "+tot+" min. "+(tot>aj.libre?"Tienes "+aj.libre+" min libres: empieza por lo urgente y deja el resto para después.":"Cabe en tus "+aj.libre+" min libres.");}
 function responder(t){const n=nrm(t).trim(),w=n.split(/\s+/),w0=w[0]||"",rest=t.trim().replace(/^\S+\s*/,""),ult=tareas.find(x=>x.id===ctx.ult),p=pendHoy();
+  if(/(olvida|borra|quita|elimina) (mi )?nombre/.test(n)){delete aj.nombre;guardar();return "Listo, ya no recuerdo tu nombre. Dime “me llamo …” cuando quieras.";}
+  if(/(borra|limpia|vacia|reinicia|elimina) (el )?chat|borrar (el )?chat/.test(n)){borraChat(false);return "Chat limpio. Sigo recordando tu nombre"+(aj.nombre?", "+aj.nombre:"")+".";}
   let m=t.match(/(?:me llamo|mi nombre es|ll[aá]mame)\s+([A-Za-zÁÉÍÓÚáéíóúÑñ]{2,20})/i);
   if(m){aj.nombre=m[1].charAt(0).toUpperCase()+m[1].slice(1);guardar();return pick(["¡Mucho gusto, "+aj.nombre+"!","Encantado, "+aj.nombre+". Cuenta conmigo."])+" ¿Qué hacemos hoy?";}
   const pr=n.match(PRON);
@@ -556,17 +558,20 @@ const restan=()=>Math.max(0,limiteHoy()-usados());
 function actLimite(){const r=restan();$("chL").textContent=r+(r===1?" mensaje restante":" mensajes restantes")+" hoy · +1 por tarea hecha";
   $("ci").disabled=r<=0;$("ci").placeholder=r<=0?"Límite de hoy alcanzado":"Escribe tu mensaje…";document.querySelectorAll("#qk button").forEach(b=>{b.disabled=r<=0;});}
 function pinta(){const m=$("msgs");m.innerHTML=chat.map(c=>'<div class="m '+c[0]+'">'+esc(c[1])+'</div>').join("");m.scrollTop=m.scrollHeight;}
-function dice(t){const i=chat.push(["b","···"])-1;pinta();setTimeout(()=>{let k=0;const st=Math.max(1,Math.ceil(t.length/40)),iv=setInterval(()=>{k+=st;chat[i][1]=t.slice(0,k);pinta();if(k>=t.length)clearInterval(iv);},28);},350);}
-function enviar(t){t=t.trim();if(!t)return;chat.push(["u",t]);pinta();
+let chatDia=iso();
+function saludoChat(){const r=racha(fechasAct()),v=tareas.filter(x=>!hecha(x)&&x.rep!=="dia"&&x.fecha<iso()).length,nm=aj.nombre?", "+aj.nombre:"";
+  chat.push(["b","¡Hola"+nm+"! Soy el asistente de Kronos."+(r?" Tu racha va en "+dias(r)+", ¡no la dejes apagar!":" Empecemos tu racha hoy.")+(v?"\n\n⚠️ Tienes "+v+(v===1?" tarea atrasada.":" tareas atrasadas."):"")+"\n\n¿Qué quieres lograr? Puedes decirme: “Anotar estudiar mañana a las 3pm”."+(aj.nombre?"":"\nPor cierto, dime “me llamo …” y te llamaré por tu nombre.")+"\n\n(El chat se borra cada día; solo recuerdo tu nombre.)"]);}
+function borraChat(sal){chat=[];ctx.ult=null;chatDia=iso();if(sal)saludoChat();pinta();}
+function dice(t){const msg=["b","···"];chat.push(msg);pinta();setTimeout(()=>{let k=0;const st=Math.max(1,Math.ceil(t.length/40)),iv=setInterval(()=>{if(chat.indexOf(msg)<0){clearInterval(iv);return;}k+=st;msg[1]=t.slice(0,k);pinta();if(k>=t.length)clearInterval(iv);},28);},350);}
+function enviar(t){t=t.trim();if(!t)return;if(chatDia!==iso())borraChat(false);if(chat.length>50)chat=chat.slice(-40);chat.push(["u",t]);pinta();
   if(restan()<=0){dice("Llegaste al límite de "+limiteHoy()+" mensajes de hoy. Se renueva mañana, y cada tarea que completes te da +1 mensaje. Mientras tanto, la app sigue funcionando normal.");return;}
   aj.chat={f:iso(),n:usados()+1};guardar();const r=responder(t);actLimite();dice(r);}
 $("bot").innerHTML=mascota();$("chM").innerHTML=mascota();$("bMasc").innerHTML=mascota();
 $("qk").innerHTML=Q.map(q=>'<button type="button">'+q+'</button>').join("");
 $("qk").onclick=e=>{const b=e.target.closest("button");if(b)enviar(b.textContent);};
 $("cf").onsubmit=e=>{e.preventDefault();const v=$("ci").value;$("ci").value="";enviar(v);};
-$("bot").onclick=()=>{if(!chat.length){const r=racha(fechasAct()),v=tareas.filter(x=>!hecha(x)&&x.rep!=="dia"&&x.fecha<iso()).length,nm=aj.nombre?", "+aj.nombre:"";
-  chat.push(["b","¡Hola"+nm+"! Soy el asistente de Kronos."+(r?" Tu racha va en "+dias(r)+", ¡no la dejes apagar!":" Empecemos tu racha hoy.")+(v?"\n\n⚠️ Tienes "+v+(v===1?" tarea atrasada.":" tareas atrasadas."):"")+"\n\n¿Qué quieres lograr? Puedes decirme: “Anotar estudiar mañana a las 3pm”."+(aj.nombre?"":"\nPor cierto, dime “me llamo …” y te llamaré por tu nombre.")]);}
-  $("ovC").hidden=false;pinta();hola();actLimite();};
+$("bot").onclick=()=>{if(chatDia!==iso())borraChat(false);if(!chat.length)saludoChat();$("ovC").hidden=false;pinta();hola();actLimite();};
+$("chB").onclick=()=>{borraChat(true);toast("Chat borrado. Solo recuerdo tu nombre.");};
 $("chX").onclick=()=>{$("ovC").hidden=true;};
 $("ovC").onclick=e=>{if(e.target===$("ovC"))$("ovC").hidden=true;};
 function respaldo(){return JSON.stringify({app:"kronos",version:1,fecha:new Date().toISOString(),datos:{tareas:tareas,rut:rut,aj:aj}});}
