@@ -123,7 +123,8 @@ nav .ic{margin-bottom:4px}nav .ic svg{width:22px;height:22px}nav button.on{color
 @keyframes flota{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 @keyframes salto{0%{transform:none}30%{transform:translateY(-16px) scale(1.08,.94)}55%{transform:scale(.95,1.06)}75%{transform:translateY(-5px)}100%{transform:none}}
 @keyframes hola{0%,100%{transform:rotate(0)}20%{transform:rotate(-10deg)}45%{transform:rotate(9deg)}70%{transform:rotate(-5deg)}}
-@media (prefers-reduced-motion:reduce){.bot,.bot.jump,.ch>span.hola,#bMasc{animation:none!important}}
+.bot.menea{animation:menea .8s ease}@keyframes menea{0%,100%{transform:none}25%{transform:rotate(-9deg)}50%{transform:rotate(9deg)}75%{transform:rotate(-4deg)}}
+.noanim .bot,.noanim .bot.jump,.noanim .bot.menea,.noanim .ch>span.hola,.noanim #bMasc{animation:none!important}
 </style>
 </head>
 <body>
@@ -190,6 +191,7 @@ nav .ic{margin-bottom:4px}nav .ic svg{width:22px;height:22px}nav button.on{color
     <div class="tabs" id="aTema" style="margin:0"><button data-v="auto">Automático</button><button data-v="light">Claro</button><button data-v="dark">Oscuro</button></div></div>
   <div class="card"><div class="hd" style="margin-bottom:10px"><div class="ib"><i class="ic" data-i="drop"></i></div><div><h2>Color de Kronos</h2><p class="sub" style="margin:2px 0 0" id="colT"></p></div></div><div class="cols" id="aCol"></div></div>
   <div class="card"><div class="hd" style="margin:0"><div class="ib"><i class="ic" data-i="speaker"></i></div><div style="flex:1"><h2>Sonido y vibración</h2><p class="sub" style="margin:2px 0 0">Notas al añadir o completar tareas.</p></div><button class="sw" role="switch" aria-label="Sonido y vibración" id="aSon"></button></div></div>
+  <div class="card"><div class="hd" style="margin:0"><div class="ib"><i class="ic" data-i="bolt"></i></div><div style="flex:1"><h2>Animaciones</h2><p class="sub" style="margin:2px 0 0" id="animT"></p></div><button class="sw" role="switch" aria-label="Animaciones" id="aAnim"></button></div></div>
   <div class="card"><div class="hd"><div class="ib"><i class="ic" data-i="target"></i></div><div><h2>Meta diaria</h2><p class="sub" style="margin:2px 0 0">Tareas que quieres completar cada día.</p></div></div>
     <div class="stp2"><button id="mMen" aria-label="Reducir meta">−</button><div><b id="mVal">3</b><small>tareas al día</small></div><button id="mMas" aria-label="Aumentar meta">+</button></div></div>
   <div class="card"><div class="hd" style="margin-bottom:8px"><div class="ib"><i class="ic" data-i="save"></i></div><div><h2>Respaldo de datos</h2><p class="sub" style="margin:2px 0 0" id="respT"></p></div></div>
@@ -228,7 +230,7 @@ nav .ic{margin-bottom:4px}nav .ic svg{width:22px;height:22px}nav button.on{color
   <button class="btn" id="bOk">Comenzar</button></div></div>
 <div class="ov" id="ovL" hidden style="align-items:center;padding:20px"><div class="sheet" id="lost" style="border-radius:24px;text-align:center"></div></div>
 <div class="ov" id="ovC" hidden><div class="sheet" style="display:flex;flex-direction:column;height:88%;padding:0;overflow:hidden">
-  <div class="ch"><span id="chM"></span><div style="flex:1"><h2>Asistente Kronos</h2><p class="sub" style="margin:2px 0 0">Asistente basado en reglas</p></div><button class="del" id="chX" aria-label="Cerrar asistente">✕</button></div>
+  <div class="ch"><span id="chM"></span><div style="flex:1"><h2>Asistente Kronos</h2><p class="sub" style="margin:2px 0 0" id="chL">Asistente basado en reglas</p></div><button class="del" id="chX" aria-label="Cerrar asistente">✕</button></div>
   <div class="msgs" id="msgs"></div><div class="qk" id="qk"></div>
   <form class="cin" id="cf"><input class="in" id="ci" placeholder="Escribe tu mensaje…" autocomplete="off" maxlength="120"><button class="btn" type="submit" aria-label="Enviar">➤</button></form></div></div>
 <div class="ov" id="ovK" hidden><div class="sheet">
@@ -340,6 +342,10 @@ function ajustes(){
   $("aSon").setAttribute("aria-checked",aj.sonido&&aj.vibra);
   $("temaT").textContent=aj.tema==="light"?"Modo claro activado":aj.tema==="dark"?"Modo oscuro activado":"Automático: sigue la apariencia de tu dispositivo";
   $("colT").textContent="Color actual: "+NOM[aj.color];
+  const an=animOn();document.documentElement.classList.toggle("noanim",!an);$("aAnim").setAttribute("aria-checked",an);
+  $("animT").textContent=an?"La mascota parpadea, se mueve y salta de alegría.":(REDUCE&&aj.anim===undefined?"Desactivadas: tu celular tiene activado “reducir movimiento”. Actívalas aquí.":"Desactivadas.");
+  if(an!==animPrev){animPrev=an;refrescaMascota();}
+  actLimite();
   $("respT").textContent=aj.resp?"Último respaldo: "+new Date(aj.resp).toLocaleDateString("es-PE",{day:"numeric",month:"short"}):"Último respaldo: nunca";
   $("mVal").textContent=aj.meta;$("libre").value=aj.libre;$("libreT").textContent=aj.libre>=60?(aj.libre/60).toFixed(aj.libre%60?1:0).replace(".0","")+" h":aj.libre+" min";
   if(aj.libre>=60&&aj.libre<240)$("libreT").textContent=aj.libre+" min";
@@ -431,67 +437,136 @@ const MASCOTA_ANIM=true;
 const REDUCE=!!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 const OVER='<svg class="ov2" viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="40.08" cy="73.02" rx="3.46" ry="0" fill="#fdc134"><animate attributeName="ry" values="0;0;3.46;0;0" keyTimes="0;.93;.955;.98;1" dur="5s" repeatCount="indefinite"/></ellipse><ellipse cx="59.92" cy="73.02" rx="3.46" ry="0" fill="#fdc134"><animate attributeName="ry" values="0;0;3.46;0;0" keyTimes="0;.93;.955;.98;1" dur="5s" repeatCount="indefinite"/></ellipse><circle class="dr" cx="50.09" cy="55.50" r="0.9" fill="#fcb52a" opacity="0"><animate attributeName="cy" values="55.50;58.82" dur="2.4s" begin="0s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.15;.8;1" dur="2.4s" begin="0s" repeatCount="indefinite"/></circle><circle class="dr" cx="50.09" cy="55.50" r="0.9" fill="#fcb52a" opacity="0"><animate attributeName="cy" values="55.50;58.82" dur="2.4s" begin="1.2s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.15;.8;1" dur="2.4s" begin="1.2s" repeatCount="indefinite"/></circle></svg>';
 const SVG='<svg viewBox="0 0 64 64" aria-label="Mascota de Kronos"><rect x="11" y="5" width="42" height="7" rx="3.5" style="fill:var(--ink)"/><rect x="11" y="52" width="42" height="7" rx="3.5" style="fill:var(--ink)"/><path d="M16 12h32c0 11-9 16-9 20s9 9 9 20H16c0-11 9-16 9-20s-9-9-9-20z" style="fill:var(--soft);stroke:var(--ink);stroke-width:3;stroke-linejoin:round"/><path d="M22 14h20c-1 5-5 8-10 8s-9-3-10-8z" style="fill:var(--accent)"/><path d="M21 51c1-8 6-12 11-12s10 4 11 12z" style="fill:var(--accent)"/><circle cx="28" cy="46" r="1.9" fill="#241d08"/><circle cx="36" cy="46" r="1.9" fill="#241d08"/><path d="M29 49.5q3 2.6 6 0" fill="none" stroke="#241d08" stroke-width="1.6" stroke-linecap="round"/></svg>';
-const mascota=()=>'<span class="mx">'+(MASCOTA_IMG?'<img src="'+esc(MASCOTA_IMG)+'" alt="Mascota de Kronos">'+(MASCOTA_ANIM&&!REDUCE?OVER:""):SVG)+'</span>';
+const mascota=()=>'<span class="mx">'+(MASCOTA_IMG?'<img src="'+esc(MASCOTA_IMG)+'" alt="Mascota de Kronos">'+(MASCOTA_ANIM&&animOn()?OVER:""):SVG)+'</span>';
 const DSR=["domingo","lunes","martes","mi[eé]rcoles","jueves","viernes","s[aá]bado"];
 const sumar=n=>{const d=new Date();d.setDate(d.getDate()+n);return iso(d);};
 const desc=f=>f===iso()?"hoy":f===sumar(1)?"mañana":f.slice(8)+"/"+f.slice(5,7);
-function horaDe(x){let m=x.match(/\b(?:a\s+las?)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.|de la ma[nñ]ana|de la tarde|de la noche)?/i);
-  if(!m){m=x.match(/\b(\d{1,2}):(\d{2})\s*(am|pm)?/i);}
-  if(!m){const k=x.match(/\b(\d{1,2})\s*(am|pm)\b/i);if(k)m=[k[0],k[1],undefined,k[2]];}
-  if(!m)return null;let h=+m[1];const mi=+(m[2]||0),ap=(m[3]||"").toLowerCase();
+const NUM={una:1,uno:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12};
+const nrm=t=>t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+function lev(a,b){const d=[];for(let i=0;i<=a.length;i++)d[i]=[i];for(let j=1;j<=b.length;j++)d[0][j]=j;
+  for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[a.length][b.length];}
+const esV=(w,l)=>l.indexOf(w)>-1||(w.length>=4&&l.some(v=>lev(w,v)<=1));
+const ADD=["anota","anotar","agrega","agregar","anade","anadir","crea","crear","apunta","apuntar","recuerdame","programa","programar"],DONE=["termine","acabe","complete","finalice","hice","marca","marcar"],DEL=["borra","borrar","elimina","eliminar","quita","quitar"],MOV=["pasa","pasar","mueve","mover","cambia","cambiar","reprograma","pospon","posponer","pon"];
+const PRON=/^(ponla|hazla|cambiala|muevela|pasala|programala|borrala|eliminala|quitala|marcala|terminala|completala)\b/;
+const STOP=["tarea","las","los","del","para","esa","esta","que","con","una","mis","como","hecha","hecho","ese","esto"];
+const DN=["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
+let ctx={ult:null};
+function horaDe(x){let m=x.match(/\b(?:a\s+las?)\s+(\d{1,2})(?::(\d{2}))?(?:\s+y\s+(media|cuarto))?\s*(am|pm|a\.m\.|p\.m\.|de la ma[nñ]ana|de la tarde|de la noche)?/i),h,mi,ap;
+  if(m){h=+m[1];mi=m[3]?(/^m/i.test(m[3])?30:15):+(m[2]||0);ap=m[4];}
+  else if((m=x.match(/\b(\d{1,2}):(\d{2})\s*(am|pm)?/i))){h=+m[1];mi=+m[2];ap=m[3];}
+  else if((m=x.match(/\b(\d{1,2})\s*(am|pm)\b/i))){h=+m[1];mi=0;ap=m[2];}
+  else return null;
+  ap=(ap||"").toLowerCase();
   if(/pm|p\.m\.|tarde|noche/.test(ap)&&h<12)h+=12;if(/am|a\.m\.|ma[nñ]ana/.test(ap)&&h===12)h=0;
   if(h>23||mi>59)return null;return{hh:z(h)+":"+z(mi),m:m[0]};}
-function parseTarea(t){let x=" "+t+" ";const o={texto:"",fecha:iso(),hora:"",min:25,prio:1};
-  const hh=horaDe(x);if(hh){o.hora=hh.hh;x=x.replace(hh.m," ");}
+function parseTarea(t){let x=" "+t+" ";const o={texto:"",fecha:iso(),hora:"",min:25,prio:1,fd:false,hd:false,md:false};
+  x=x.replace(/\b(a\s+las?\s+)(una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)\b/ig,(m,p,w)=>p+NUM[w.toLowerCase()]);
+  let r=x.match(/\b(?:en|dentro de)\s+(\d{1,3})\s*(horas?|hs?|minutos?|min)\b/i);
+  if(r){const d=new Date(Date.now()+(+r[1])*(/^h/i.test(r[2])?60:1)*6e4);o.hora=z(d.getHours())+":"+z(d.getMinutes());o.fecha=iso(d);o.hd=o.fd=true;x=x.replace(r[0]," ");}
+  r=x.match(/\b(?:en|dentro de)\s+(\d{1,2})\s*(d[ií]as?|semanas?)\b/i);
+  if(r){o.fecha=sumar(+r[1]*(/^s/i.test(r[2])?7:1));o.fd=true;x=x.replace(r[0]," ");}
+  if(!o.hd){const hh=horaDe(x);if(hh){o.hora=hh.hh;o.hd=true;x=x.replace(hh.m," ");}}
   const du=x.match(/\b(\d{1,3})\s*(min|minutos?|hs?|horas?)\b/i);
-  if(du){o.min=Math.min(240,Math.max(5,(/^h/i.test(du[2])?60:1)*+du[1]));x=x.replace(du[0]," ");}
-  else if(/\bmedia hora\b/i.test(x)){o.min=30;x=x.replace(/\bmedia hora\b/i," ");}
+  if(du){o.min=Math.min(240,Math.max(5,(/^h/i.test(du[2])?60:1)*+du[1]));o.md=true;x=x.replace(du[0]," ");}
+  else if(/\bmedia hora\b/i.test(x)){o.min=30;o.md=true;x=x.replace(/\bmedia hora\b/i," ");}
   if(/\burgente\b/i.test(x)){o.prio=2;x=x.replace(/\burgente\b/ig," ");}
-  if(/\bpasado ma[nñ]ana\b/i.test(x)){o.fecha=sumar(2);x=x.replace(/\bpasado ma[nñ]ana\b/i," ");}
-  else if(/\bma[nñ]ana\b/i.test(x)){o.fecha=sumar(1);x=x.replace(/\bma[nñ]ana\b/i," ");}
-  else if(/\bhoy\b/i.test(x)){x=x.replace(/\bhoy\b/i," ");}
+  if(/\bpasado ma[nñ]ana\b/i.test(x)){o.fecha=sumar(2);o.fd=true;x=x.replace(/\bpasado ma[nñ]ana\b/i," ");}
+  else if(/\bma[nñ]ana\b/i.test(x)){o.fecha=sumar(1);o.fd=true;x=x.replace(/\bma[nñ]ana\b/i," ");}
+  else if(/\bhoy\b/i.test(x)){o.fd=true;x=x.replace(/\bhoy\b/i," ");}
   else{const w=x.match(new RegExp("\\b(?:(?:el|este|pr[oó]ximo)\\s+)?("+DSR.join("|")+")\\b","i"));
-    if(w){const i=DSR.findIndex(r=>new RegExp("^"+r+"$","i").test(w[1]));let df=(i-new Date().getDay()+7)%7;if(df===0)df=7;o.fecha=sumar(df);x=x.replace(w[0]," ");}}
+    if(w){const i=DSR.findIndex(q=>new RegExp("^"+q+"$","i").test(w[1]));let df=(i-new Date().getDay()+7)%7;if(df===0)df=7;o.fecha=sumar(df);o.fd=true;x=x.replace(w[0]," ");}}
   x=x.replace(/\s+/g," ").trim();
   for(let i=0;i<3;i++)x=x.replace(/^(que|de|para|:)\s+/i,"").replace(/\s+(para|el|a|de|en|por|la|las)$/i,"").trim();
   o.texto=x.charAt(0).toUpperCase()+x.slice(1);return o;}
+const limpia=o=>{delete o.fd;delete o.hd;delete o.md;return o;};
 const IDEAS=["Repasar tus apuntes (25 min)","Ordenar tu escritorio (10 min)","Caminar 15 minutos","Planear tu semana (20 min)","Leer 20 páginas","Responder mensajes pendientes","Preparar tu mochila para mañana","Estirarte y tomar agua (5 min)","Hacer ejercicios de práctica (30 min)","Revisar tus gastos de la semana"];
-const Q=["¿Qué me recomiendas?","Mis tareas de hoy","Planear mi día","Dame ideas de tareas","Ayúdame a enfocarme"];
+const Q=["¿Qué me recomiendas?","Mis tareas de hoy","Planear mi día","¿Cómo voy esta semana?","Ayúdame a enfocarme","Dame ideas de tareas"];
 const pendHoy=()=>deHoy().filter(t=>!hecha(t));
+const sem=k=>{const s=fechasHechas();let c=0;for(let i=7*k;i<7*k+7;i++){const d=new Date();d.setDate(d.getDate()-i);c+=s[iso(d)]||0;}return c;};
+function busca(q,pend){const w=nrm(q).replace(/[^a-z0-9 ]/g," ").split(/\s+/).filter(v=>v.length>2&&STOP.indexOf(v)<0);if(!w.length)return null;
+  let best=null,bs=0;tareas.forEach(t=>{if(pend&&hecha(t))return;const n=nrm(t.texto),sc=w.filter(v=>n.indexOf(v)>-1).length;if(sc>bs){bs=sc;best=t;}});return best;}
+function editar(x,r){const o=parseTarea(r),c=[];
+  if(o.fd){x.fecha=o.fecha;c.push("para "+desc(o.fecha));}if(o.hd){x.hora=o.hora;c.push("a las "+o.hora);}
+  if(o.md){x.min=o.min;c.push(o.min+" min");}if(/urgente/i.test(r)){x.prio=2;c.push("urgente");}
+  if(!c.length)return null;guardar();render();return pick(["Listo","Hecho","Cambiado"])+": “"+x.texto+"” ahora está "+c.join(", ")+".";}
+function hecho(x){ctx.ult=x.id;if(hecha(x))return "“"+x.texto+"” ya estaba hecha.";alternar(x.id);
+  return pick(["¡Genial!","¡Bien hecho!","¡Eso es!"])+" Marqué “"+x.texto+"” como hecha (+"+pts(x)+" XP)."+(deHoy().length&&!pendHoy().length?" 🎉 ¡Ya no te queda nada pendiente hoy!":"");}
+function quitar(x){const i=tareas.indexOf(x);if(i<0)return "No encontré esa tarea.";tareas.splice(i,1);guardar();render();
+  mostrarUndo("Tarea borrada",()=>{tareas.splice(i,0,x);guardar();render();});if(ctx.ult===x.id)ctx.ult=null;return "Listo, borré “"+x.texto+"”. Si fue un error, pulsa Deshacer abajo.";}
 function plan(){const p=pendHoy();if(!p.length)return "No tienes tareas pendientes hoy. Dime “anota …” y la agrego.";
   const fi=p.filter(t=>t.hora).sort((a,b)=>a.hora.localeCompare(b.hora)),re=p.filter(t=>!t.hora).sort((a,b)=>b.prio-a.prio||(aj.energia===1?a.min-b.min:b.min-a.min));
   let r="Tu plan para hoy:",tot=0;fi.forEach(t=>{r+="\n• "+t.hora+" · "+t.texto+" ("+t.min+" min)";tot+=t.min;});
   re.forEach((t,i)=>{r+="\n"+(i+1)+". "+t.texto+" · "+t.min+" min"+(t.prio==2?" (urgente)":"");tot+=t.min;});
   return r+"\n\nTotal: "+tot+" min. "+(tot>aj.libre?"Tienes "+aj.libre+" min libres: empieza por lo urgente y deja el resto para después.":"Cabe en tus "+aj.libre+" min libres.");}
-function responder(t){const n=t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
-  const a=t.match(/^\s*(anotar?|a[nñ]ad(?:e|ir)|agrega(?:r)?|crea(?:r)?|recu[eé]rdame|apunta(?:r)?|programa(?:r)?)\s+(?:una?\s+)?(?:nueva\s+)?(?:tarea\s+)?(.+)$/i);
-  if(a){const o=parseTarea(a[2]);if(!o.texto)return "¿Qué tarea quieres anotar? Por ejemplo: “anota estudiar mañana a las 3pm”.";
-    crear(o);return "Listo, anoté “"+o.texto+"” para "+desc(o.fecha)+(o.hora?" a las "+o.hora:"")+" ("+o.min+" min"+(o.prio==2?", urgente":"")+").";}
-  const p=pendHoy();
+function responder(t){const n=nrm(t).trim(),w=n.split(/\s+/),w0=w[0]||"",rest=t.trim().replace(/^\S+\s*/,""),ult=tareas.find(x=>x.id===ctx.ult),p=pendHoy();
+  let m=t.match(/(?:me llamo|mi nombre es|ll[aá]mame)\s+([A-Za-zÁÉÍÓÚáéíóúÑñ]{2,20})/i);
+  if(m){aj.nombre=m[1].charAt(0).toUpperCase()+m[1].slice(1);guardar();return pick(["¡Mucho gusto, "+aj.nombre+"!","Encantado, "+aj.nombre+". Cuenta conmigo."])+" ¿Qué hacemos hoy?";}
+  const pr=n.match(PRON);
+  if(pr){if(!ult)return "¿A qué tarea te refieres? Anota una primero o dime parte de su nombre.";const v=pr[1];
+    if(/^(borra|elimina|quita)/.test(v))return quitar(ult);if(/^(marca|termina|completa)/.test(v))return hecho(ult);
+    return editar(ult,rest)||"¿Qué quieres cambiar de “"+ult.texto+"”? Dime la hora, el día o si es urgente.";}
+  if(esV(w0,ADD)&&w.length>1){const body=rest.replace(/^(una?\s+)?(nueva\s+)?(tarea\s+)?/i,"");
+    let parts=body.split(/\s*,\s*|\s+y\s+(?:luego|despu[eé]s)\s+|\s+adem[aá]s\s+/i).filter(Boolean);
+    if(parts.length<2||parts.some(x=>x.trim().split(/\s+/).length<2))parts=[body];
+    const os=parts.map(parseTarea).filter(o=>o.texto);
+    if(!os.length)return "¿Qué tarea quieres anotar? Por ejemplo: “anota estudiar mañana a las 3pm”.";
+    os.forEach(o=>crear(limpia(Object.assign({},o))));ctx.ult=tareas[0].id;
+    if(os.length>1)return "Anoté "+os.length+" tareas: "+os.map(o=>"“"+o.texto+"”").join(", ")+".";
+    const o=os[0];return pick(["Listo","Hecho","Anotado"])+", “"+o.texto+"” para "+desc(o.fecha)+(o.hora?" a las "+o.hora:"")+" ("+o.min+" min"+(o.prio==2?", urgente":"")+").";}
+  if((esV(w0,DONE)||/^ya (hice|termine|acabe|complete)/.test(n))&&w.length>1){const x=busca(n.replace(/^ya\s+/,"").replace(/^\S+\s*/,""),false);
+    return x?hecho(x):"No encontré una tarea que se parezca a eso. Dime parte de su nombre.";}
+  if(esV(w0,DEL)&&w.length>1){const x=busca(n.replace(/^\S+\s*/,""),false);return x?quitar(x):"No encontré esa tarea. Dime parte de su nombre.";}
+  if(esV(w0,MOV)&&w.length>2){const mm=rest.match(/^(?:la\s+tarea\s+)?(?:la\s+de\s+)?(.+?)\s+(?:para|a|al|hasta)\s+(.+)$/i);
+    if(mm){const x=busca(mm[1],false);if(x){ctx.ult=x.id;return editar(x,mm[2])||"No entendí el cambio. Dime el día o la hora, por ejemplo “pasa "+x.texto+" para el viernes”.";}}}
+  const po=parseTarea(t);
+  if(/(que tengo|que hay|agenda|tareas (de|para))/.test(n)&&(po.fd||/que (tengo|hay) hoy/.test(n))){const d=po.fd?po.fecha:iso(),l=tareas.filter(x=>x.rep==="dia"?x.fecha<=d:x.fecha===d).sort((a,b)=>(a.hora||"99").localeCompare(b.hora||"99"));
+    return l.length?"Para "+desc(d)+" tienes "+l.length+(l.length===1?" tarea":" tareas")+":"+l.map(x=>"\n• "+(x.hora?x.hora+" · ":"")+x.texto+" ("+x.min+" min)").join(""):"Para "+desc(d)+" no tienes nada anotado. ¿Anotamos algo?";}
   if(/que hago|recomiend|sugier|que sigue/.test(n)){if(!p.length)return "No tienes tareas pendientes hoy. ¡Disfruta tu momento o añade una nueva!";
-    const g=sugerida().t;return g?"Te recomiendo: "+g.texto+" ("+g.min+" min). Encaja con tu energía y tus "+aj.libre+" min libres.":"Ninguna tarea encaja con tu energía y tiempo. Sube tu tiempo libre en Hoy o añade una tarea corta.";}
+    const g=sugerida().t;return g?"Te recomiendo: "+g.texto+" ("+g.min+" min). Encaja con tu energía y tus "+aj.libre+" min libres."+(aj.energia===1?" Vamos suave hoy.":aj.energia===3?" ¡Aprovecha tu energía!":""):"Ninguna tarea encaja con tu energía y tiempo. Sube tu tiempo libre en Hoy o añade una tarea corta.";}
   if(/tareas de hoy|mis tareas|pendiente/.test(n)){const h=deHoy().filter(hecha).length;if(!p.length)return "No tienes pendientes hoy. Llevas "+h+" de "+aj.meta+" para tu meta.";
     return "Te quedan "+p.length+(p.length===1?" pendiente":" pendientes")+" hoy:"+p.map(x=>"\n• "+x.texto+" ("+x.min+" min)").join("")+"\n\nLlevas "+h+" de "+aj.meta+" para tu meta.";}
+  if(/como voy|como me va|mi progreso|esta semana/.test(n)){const a=sem(0),b=sem(1);return "Esta semana llevas "+a+(a===1?" tarea hecha":" tareas hechas")+". "+(a>b?"¡Más que la semana pasada ("+b+")! Sigue así.":a===b?"Igual que la semana pasada.":"La semana pasada hiciste "+b+"; todavía puedes alcanzarla.")+" Racha: "+dias(racha(fechasAct()))+".";}
+  if(/mejor dia|dia mas productivo|cuando rindo/.test(n)){const s=fechasHechas(),c=[0,0,0,0,0,0,0];Object.keys(s).forEach(d=>{c[new Date(d+"T12:00").getDay()]+=s[d];});const mx=Math.max.apply(null,c);
+    return mx?"Tu día más productivo es el "+DN[c.indexOf(mx)]+" ("+mx+(mx===1?" tarea":" tareas")+" hechas en total).":"Aún no tengo datos. Completa algunas tareas y te lo digo.";}
+  if(/\b(area|areas|categoria|categorias)\b|en que (avanzo|rindo)/.test(n)){const c={};tareas.forEach(x=>{c[x.cat]=(c[x.cat]||0)+x.hechos.length;});const k=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];
+    return k&&c[k]?"Donde más avanzas es en "+(CAT[k]||k)+" ("+c[k]+(c[k]===1?" tarea":" tareas")+").":"Aún no tengo datos de áreas. Completa tareas con categoría y te lo muestro.";}
+  if(/cuanto me falta|me falta para|falta para (mi )?meta/.test(n)){const h=deHoy().filter(hecha).length,f=aj.meta-h,X=xpInfo();
+    return (f>0?"Te faltan "+f+(f===1?" tarea":" tareas")+" para tu meta de hoy. ":"¡Ya cumpliste tu meta de hoy! ")+"Y "+(X.need-X.rem)+" XP para el nivel "+(X.L+1)+".";}
   if(/planea|planific|organiza|plan\b/.test(n))return plan();
   if(/idea/.test(n))return "Algunas ideas:"+IDEAS.slice().sort(()=>Math.random()-.5).slice(0,4).map(x=>"\n• "+x).join("")+"\n\nDime “anota” y la idea que quieras, y la agrego.";
   if(/enfoc|concentr|foco|distra/.test(n)){const g=sugerida().t||p[0];return (g?"Elige una sola tarea: "+g.texto+". ":"")+"Prueba el método Pomodoro: 25 min de foco total y 5 de pausa. Deja el celular en silencio y ten agua cerca.";}
   if(/racha/.test(n)){const r=racha(fechasAct());return r?"Tu racha va en "+dias(r)+". Completa algo hoy para mantenerla.":"Aún no tienes racha. Completa una tarea hoy para empezarla.";}
   if(/nivel|xp|experiencia/.test(n)){const X=xpInfo();return "Eres nivel "+X.L+" ("+X.tit+") con "+X.xp+" XP. Te faltan "+(X.need-X.rem)+" XP para el siguiente.";}
-  if(/^(hola|buenas|buenos|hey|que tal)/.test(n))return "¡Hola! ¿Qué quieres lograr hoy? Puedo anotar tareas, recomendarte qué hacer o planear tu día.";
-  if(/gracias/.test(n))return "¡De nada! Aquí estaré.";
-  if(/ayuda|que puedes|que sabes/.test(n))return "Puedo:\n• Anotar tareas (“anota estudiar mañana a las 3pm”)\n• Decirte qué hacer ahora\n• Mostrar tus tareas de hoy\n• Planear tu día\n• Darte ideas y consejos para enfocarte";
-  return "Todavía no entiendo eso: soy un asistente basado en reglas. Prueba con “anota comprar materiales el viernes”, “¿qué hago ahora?” o “planear mi día”.";}
+  if(/^(hola|buenas|buenos|hey|que tal)/.test(n))return pick(["¡Hola"+(aj.nombre?", "+aj.nombre:"")+"!","¡Qué gusto verte"+(aj.nombre?", "+aj.nombre:"")+"!"])+" ¿Qué quieres lograr hoy? Puedo anotar tareas, recomendarte qué hacer o planear tu día.";
+  if(/gracias/.test(n))return pick(["¡De nada! Aquí estaré.","¡Para eso estoy!","¡Con gusto! Sigue así."]);
+  if(/ayuda|que puedes|que sabes/.test(n))return "Puedo:\n• Anotar tareas (“anota estudiar mañana a las 3pm”)\n• Cambiarlas (“pasa estudiar para el viernes”, “ponla a las 5”)\n• Marcarlas o borrarlas (“terminé estudiar”, “borra la de comprar”)\n• Decirte qué tienes (“¿qué tengo mañana?”)\n• Recomendarte qué hacer y planear tu día\n• Contarte cómo vas (“¿cómo voy esta semana?”)";
+  return pick(["Eso se sale de lo que sé, pero puedo ayudarte con tus tareas, tu tiempo y tu enfoque.","No logré entenderte. Prueba con “anota comprar materiales el viernes”, “¿qué hago ahora?” o “¿cómo voy esta semana?”.","Todavía no sé responder eso. Soy un asistente basado en reglas: dime “ayuda” y te cuento qué puedo hacer."]);}
+const animOn=()=>aj.anim===undefined?!REDUCE:!!aj.anim;
+let animPrev;
+function refrescaMascota(){$("bot").innerHTML=mascota();$("chM").innerHTML=mascota();$("bMasc").innerHTML=mascota();}
+function menear(){const b=$("bot");b.classList.remove("menea");void b.offsetWidth;b.classList.add("menea");}
+setTimeout(menear,3000);setInterval(()=>{if(animOn()&&!document.hidden&&$("ovC").hidden)menear();},9000);
 function saltar(){const b=$("bot");b.classList.remove("jump");void b.offsetWidth;b.classList.add("jump");}
 function hola(){const c=$("chM");c.classList.remove("hola");void c.offsetWidth;c.classList.add("hola");}
 let chat=[];
+const LIM=15,limiteHoy=()=>LIM+Math.min(10,fechasHechas()[iso()]||0);
+const usados=()=>{const c=aj.chat;return c&&c.f===iso()?Number(c.n)||0:0;};
+const restan=()=>Math.max(0,limiteHoy()-usados());
+function actLimite(){const r=restan();$("chL").textContent=r+(r===1?" mensaje restante":" mensajes restantes")+" hoy · +1 por tarea hecha";
+  $("ci").disabled=r<=0;$("ci").placeholder=r<=0?"Límite de hoy alcanzado":"Escribe tu mensaje…";document.querySelectorAll("#qk button").forEach(b=>{b.disabled=r<=0;});}
 function pinta(){const m=$("msgs");m.innerHTML=chat.map(c=>'<div class="m '+c[0]+'">'+esc(c[1])+'</div>').join("");m.scrollTop=m.scrollHeight;}
-function dice(t){chat.push(["b",t]);pinta();}
-function enviar(t){t=t.trim();if(!t)return;chat.push(["u",t]);pinta();const r=responder(t);setTimeout(()=>dice(r),300);}
+function dice(t){const i=chat.push(["b","···"])-1;pinta();setTimeout(()=>{let k=0;const st=Math.max(1,Math.ceil(t.length/40)),iv=setInterval(()=>{k+=st;chat[i][1]=t.slice(0,k);pinta();if(k>=t.length)clearInterval(iv);},28);},350);}
+function enviar(t){t=t.trim();if(!t)return;chat.push(["u",t]);pinta();
+  if(restan()<=0){dice("Llegaste al límite de "+limiteHoy()+" mensajes de hoy. Se renueva mañana, y cada tarea que completes te da +1 mensaje. Mientras tanto, la app sigue funcionando normal.");return;}
+  aj.chat={f:iso(),n:usados()+1};guardar();const r=responder(t);actLimite();dice(r);}
 $("bot").innerHTML=mascota();$("chM").innerHTML=mascota();$("bMasc").innerHTML=mascota();
 $("qk").innerHTML=Q.map(q=>'<button type="button">'+q+'</button>').join("");
 $("qk").onclick=e=>{const b=e.target.closest("button");if(b)enviar(b.textContent);};
 $("cf").onsubmit=e=>{e.preventDefault();const v=$("ci").value;$("ci").value="";enviar(v);};
-$("bot").onclick=()=>{if(!chat.length){const r=racha(fechasAct());chat.push(["b","¡Hola! Soy el asistente de Kronos."+(r?" Tu racha va en "+dias(r)+", ¡no la dejes apagar!":" Empecemos tu racha hoy.")+"\n\n¿Qué quieres lograr? Puedes decirme: “Anotar estudiar mañana a las 3pm”."]);}$("ovC").hidden=false;pinta();hola();};
+$("bot").onclick=()=>{if(!chat.length){const r=racha(fechasAct()),v=tareas.filter(x=>!hecha(x)&&x.rep!=="dia"&&x.fecha<iso()).length,nm=aj.nombre?", "+aj.nombre:"";
+  chat.push(["b","¡Hola"+nm+"! Soy el asistente de Kronos."+(r?" Tu racha va en "+dias(r)+", ¡no la dejes apagar!":" Empecemos tu racha hoy.")+(v?"\n\n⚠️ Tienes "+v+(v===1?" tarea atrasada.":" tareas atrasadas."):"")+"\n\n¿Qué quieres lograr? Puedes decirme: “Anotar estudiar mañana a las 3pm”."+(aj.nombre?"":"\nPor cierto, dime “me llamo …” y te llamaré por tu nombre.")]);}
+  $("ovC").hidden=false;pinta();hola();actLimite();};
 $("chX").onclick=()=>{$("ovC").hidden=true;};
 $("ovC").onclick=e=>{if(e.target===$("ovC"))$("ovC").hidden=true;};
 function respaldo(){return JSON.stringify({app:"kronos",version:1,fecha:new Date().toISOString(),datos:{tareas:tareas,rut:rut,aj:aj}});}
@@ -518,6 +593,7 @@ function abrirK(m){kModo=m;const v=m==="ver";$("kT").textContent=v?"Tu respaldo"
 $("rCop").onclick=()=>{copiar(respaldo()).then(ok=>{if(ok){marcarResp();toast("Respaldo copiado. Pégalo en tus notas o envíatelo por WhatsApp.");}else abrirK("ver");});};
 $("rDes").onclick=()=>{if(descargar(respaldo())){marcarResp();toast("Descarga iniciada. Verifica que el archivo aparezca en Descargas.");}else abrirK("ver");};
 $("rImp").onclick=()=>abrirK("importar");
+$("aAnim").onclick=()=>{aj.anim=!animOn();guardar();render();if(aj.anim)saltar();toast(aj.anim?"Animaciones activadas":"Animaciones desactivadas");};
 $("kNo").onclick=()=>{$("ovK").hidden=true;};
 $("ovK").onclick=e=>{if(e.target===$("ovK"))$("ovK").hidden=true;};
 $("kOk").onclick=()=>{if(kModo==="ver"){$("kTx").select();marcarResp();}else importar($("kTx").value);};
